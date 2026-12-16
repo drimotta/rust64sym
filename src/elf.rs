@@ -282,10 +282,7 @@ pub(crate) fn build_test_mips_elf(
     symbols: &[(&str, u32, u32, u8, u16)],
     relocs: &[(u32, u32, u8)],
 ) -> Vec<u8> {
-    let mut buf = Vec::new();
-
-    // Reserve 52-byte ELF header
-    buf.resize(ELF_HEADER_SIZE, 0);
+    let mut buf = vec![0; ELF_HEADER_SIZE];
 
     // Build .shstrtab
     let mut shstrtab = vec![0u8];
@@ -346,7 +343,7 @@ pub(crate) fn build_test_mips_elf(
     buf.extend_from_slice(&reltext);
 
     // Align section header table to 4 bytes
-    while buf.len() % 4 != 0 {
+    while !buf.len().is_multiple_of(4) {
         buf.push(0);
     }
     let shoff = buf.len() as u32;

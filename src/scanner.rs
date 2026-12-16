@@ -373,7 +373,7 @@ pub fn scan_signature_file(
                     }
                     if show_progress {
                         let done = completed_ref.fetch_add(1, Ordering::Relaxed) + 1;
-                        if done == total || done % 256 == 0 {
+                        if done == total || done.is_multiple_of(256) {
                             let pct = (done * 100) / total;
                             if let Some(label) = status_label {
                                 eprint!("\r[{pct:3}%] {label}");
@@ -1001,5 +1001,87 @@ mod tests {
         assert_eq!(ar_results[1].name, "elf_callee");
 
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn indexed_scan_matches_bruteforce_reference_in_fast_and_thorough_modes() {
+        let mut binary = vec![0u8; 0x100];
+        // Function 1 at 0x20 with addiu sp, sp, -0x10 (likely offset, raw crcA)
+        let f1: [u8; 12] = [
+            0x27, 0xBD, 0xFF, 0xF0, // addiu sp, sp, -16
+            0x00, 0x85, 0x10, 0x21, // addu v0, a0, a1
+            0x03, 0xE0, 0x00, 0x08, // jr ra
+        ];
+        // Function 2 at 0x60 leaf function (not likely offset, raw crcA)
+        let f2: [u8; 12] = [
+            0x00, 0xA4, 0x10, 0x23, // subu v0, a1, a0
+            0x03, 0xE0, 0x00, 0x08, // jr ra
+            0x00, 0x00, 0x00, 0x00, // nop
+        ];
+        binary[0x20..0x2C].copy_from_slice(&f1);
+        binary[0x60..0x6C].copy_from_slice(&f2);
+
+        let sig_file = SignatureFile {
+            symbols: vec![
+                SignatureSymbol {
+                    name: "f1".into(),
+                    size: 12,
+                    crc_a: crc32(&f1[..8]),
+                    crc_b: crc32(&f1),
+                    relocs: vec![],
+                },
+                SignatureSymbol {
+                    name: "f2".into(),
+                    size: 12,
+                    crc_a: crc32(&f2[..8]),
+                    crc_b: crc32(&f2),
+                    relocs: vec![],
+                },
+            ],
+        };
+
+        let likely = find_likely_function_offsets(&binary);
+        for thorough in [false, true] {
+            let mut indexed = ResultCollector::new();
+            scan_signature_file(
+                &binary,
+                0x8000_0000,
+                &likely,
+                &sig_file,
+                thorough,
+                None,
+                &mut indexed,
+            );
+
+            // Brute-force reference matching n64sym.cpp directly
+            let mut brute = ResultCollector::new();
+            for sym in &sig_file.symbols {
+                let mut found = None;
+                for &off in &likely {
+                    if off + sym.size as usize <= binary.len() && sym.matches(&binary[off..]) {
+                        found = Some(off);
+                        break;
+                    }
+                }
+                if found.is_none() && thorough {
+                    for off in (0..=binary.len() - sym.size as usize).step_by(4) {
+                        if sym.matches(&binary[off..]) {
+                            found = Some(off);
+                            break;
+                        }
+                    }
+                }
+                if let Some(off) = found {
+                    brute.extend(extract_signature_match_results(
+                        &binary,
+                        0x8000_0000,
+                        sym,
+                        off,
+                    ));
+                }
+            }
+
+            assert_eq!(indexed.into_sorted_vec(), brute.into_sorted_vec());
+        }
     }
 }

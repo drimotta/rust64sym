@@ -74,7 +74,7 @@ impl ArArchive {
 
             let block_data = &self.data[pos..block_end];
             pos = block_end;
-            if pos % 2 != 0 && pos < self.data.len() {
+            if !pos.is_multiple_of(2) && pos < self.data.len() {
                 pos += 1;
             }
 
@@ -134,7 +134,7 @@ pub(crate) fn build_test_ar(entries: &[(&str, &[u8])]) -> Vec<u8> {
         header[59] = b'\n';
         buf.extend_from_slice(&header);
         buf.extend_from_slice(data);
-        if data.len() % 2 != 0 {
+        if !data.len().is_multiple_of(2) {
             buf.push(b'\n');
         }
     };

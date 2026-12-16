@@ -76,12 +76,12 @@ pub fn normalize_rom_endianness(data: &mut [u8]) {
     match magic {
         0x8037_1240 => {}
         0x4012_3780 => {
-            for chunk in data.chunks_exact_mut(4) {
+            for chunk in data.as_chunks_mut::<4>().0 {
                 chunk.reverse();
             }
         }
         0x3780_4012 => {
-            for chunk in data.chunks_exact_mut(2) {
+            for chunk in data.as_chunks_mut::<2>().0 {
                 chunk.swap(0, 1);
             }
         }
@@ -276,7 +276,7 @@ mod tests {
         let mut rom = vec![0u8; MIN_N64_ROM_SIZE];
         rom[0..4].copy_from_slice(&0x8037_1240u32.to_be_bytes());
         rom[8..12].copy_from_slice(&0x8024_6000u32.to_be_bytes());
-        for chunk in rom.chunks_exact_mut(2) {
+        for chunk in rom.as_chunks_mut::<2>().0 {
             chunk.swap(0, 1);
         }
         fs::write(&rom_path, &rom).unwrap();

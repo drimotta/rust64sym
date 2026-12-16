@@ -176,7 +176,7 @@ fn cli_scans_v64_rom_with_builtin_signatures_and_thorough_flag() {
     rom[0x2000..0x200C].copy_from_slice(&leaf);
 
     // Byte-swap into .v64 format before writing
-    for chunk in rom.chunks_exact_mut(2) {
+    for chunk in rom.as_chunks_mut::<2>().0 {
         chunk.swap(0, 1);
     }
     fs::write(&rom_path, &rom).unwrap();
