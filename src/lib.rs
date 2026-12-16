@@ -4,3 +4,5 @@
 //! including macOS.
 
 pub mod cli;
+pub mod crc32;
+pub mod file_utils;
