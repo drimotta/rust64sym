@@ -9,4 +9,5 @@ pub mod cli;
 pub mod crc32;
 pub mod elf;
 pub mod file_utils;
+pub mod scanner;
 pub mod signature;
