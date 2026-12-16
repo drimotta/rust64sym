@@ -1,0 +1,9 @@
+[package]
+name = "rust64sym"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Rust drop-in replacement for n64sym — N64 symbol identification tool"
+readme = "README.md"
+
+[dependencies]
